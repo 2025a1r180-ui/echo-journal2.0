@@ -181,7 +181,7 @@ async def chat(request: ChatRequest):
         for attempt in range(3):
             try:
                 response = await client.aio.models.generate_content(
-                    model="gemini-flash-latest",
+                    model="gemini-3.8-flash",
                     contents=conversation,
                     config=types.GenerateContentConfig(
                         system_instruction=SYSTEM_INSTRUCTION,

@@ -2,51 +2,63 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 type JournalEntry = {
   id: number;
   text: string;
   emotion: string;
-  confidence: number;
+  mood: string;
   created_at: string;
 };
 
 const emotionColors: Record<string, string> = {
   joy: "#22c55e",
   sadness: "#3b82f6",
-  anger: "#ef4444",
-  fear: "#f59e0b",
-  disgust: "#a3e635",
-  surprise: "#d946ef",
+  stress: "#ef4444",
   neutral: "#9ca3af",
 };
 
 const emotionEmoji: Record<string, string> = {
   joy: "😊",
   sadness: "😢",
-  anger: "😠",
-  fear: "😨",
-  disgust: "🤢",
-  surprise: "😲",
+  stress: "😣",
   neutral: "😐",
 };
 
-const getDayCategory = (entries: JournalEntry[]) => {
-  const emotions = entries.map((entry) => entry.emotion);
+const moodMapping: Record<string, string> = {
+  amazing: "joy",
+  good: "joy",
+  okay: "neutral",
+  low: "sadness",
+  stressed: "stress",
+};
 
-  if (emotions.includes("anger") || emotions.includes("fear")) {
+const getDayCategory = (entries: JournalEntry[]) => {
+  if (entries.some((entry) => entry.emotion === "stress")) {
     return "stress";
   }
 
-  if (emotions.includes("sadness")) {
+  if (entries.some((entry) => entry.emotion === "sadness")) {
     return "sadness";
   }
 
-  if (emotions.includes("joy")) {
+  if (entries.some((entry) => entry.emotion === "joy")) {
     return "joy";
   }
 
-  return entries.length > 0 ? "other" : "empty";
+  return entries.length > 0 ? "neutral" : "empty";
+};
+
+// Convert timestamp into the user's local calendar date
+const getDateKey = (timestamp: string) => {
+  const date = new Date(timestamp);
+
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
 };
 
 export default function CalendarPage() {
@@ -62,19 +74,47 @@ export default function CalendarPage() {
 
     const fetchHistory = async () => {
       try {
-        const response = await fetch(
-          "https://echo-journal2-0.onrender.com/journal-history"
-        );
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser();
 
-        if (!response.ok) {
-          throw new Error("Unable to load journal history");
+        if (authError) throw authError;
+
+        if (!user) {
+          throw new Error("Please log in to view your journal.");
         }
 
-        const data = await response.json();
-        setHistory(data.history || []);
+        const { data, error: fetchError } = await supabase
+          .from("journal_entries")
+          .select("id, mood, content, created_at")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: true });
+
+        if (fetchError) throw fetchError;
+
+        const formattedEntries: JournalEntry[] = (data || []).map(
+          (entry) => {
+            const mood = String(entry.mood || "Okay");
+
+            return {
+              id: entry.id,
+              text: entry.content || "",
+              mood,
+              emotion: moodMapping[mood.toLowerCase()] || "neutral",
+              created_at: entry.created_at,
+            };
+          }
+        );
+
+        setHistory(formattedEntries);
       } catch (err) {
         console.error("Calendar history error:", err);
-        setError("Could not connect to Echo AI. Please start the backend.");
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load journal entries."
+        );
       } finally {
         setLoading(false);
       }
@@ -86,7 +126,9 @@ export default function CalendarPage() {
   if (!currentDate) {
     return (
       <main className="min-h-screen bg-[#0b0b14] text-white flex items-center justify-center">
-        <p className="text-purple-300">Loading your mood calendar...</p>
+        <p className="text-purple-300">
+          Loading your mood calendar...
+        </p>
       </main>
     );
   }
@@ -102,17 +144,13 @@ export default function CalendarPage() {
     year: "numeric",
   });
 
-  const todayKey = [
-    new Date().getFullYear(),
-    String(new Date().getMonth() + 1).padStart(2, "0"),
-    String(new Date().getDate()).padStart(2, "0"),
-  ].join("-");
+  const todayKey = getDateKey(new Date().toISOString());
 
-  // Group entries by date
+  // Group journal entries by local date
   const entriesByDate: Record<string, JournalEntry[]> = {};
 
   history.forEach((entry) => {
-    const date = entry.created_at.slice(0, 10);
+    const date = getDateKey(entry.created_at);
 
     if (!entriesByDate[date]) {
       entriesByDate[date] = [];
@@ -121,32 +159,34 @@ export default function CalendarPage() {
     entriesByDate[date].push(entry);
   });
 
-  // Selected date entries
   const selectedEntries = selectedDate
     ? entriesByDate[selectedDate] || []
     : [];
 
-  // Monthly summary
   const monthEntries = Object.entries(entriesByDate)
-    .filter(([date]) => date.startsWith(`${year}-${String(month + 1).padStart(2, "0")}`))
+    .filter(([date]) =>
+      date.startsWith(
+        `${year}-${String(month + 1).padStart(2, "0")}`
+      )
+    )
     .flatMap(([, entries]) => entries);
 
-  const monthDays = Object.entries(entriesByDate)
-    .filter(([date]) => date.startsWith(`${year}-${String(month + 1).padStart(2, "0")}`));
+  const monthDays = Object.entries(entriesByDate).filter(([date]) =>
+    date.startsWith(
+      `${year}-${String(month + 1).padStart(2, "0")}`
+    )
+  );
 
-  const happyDays = monthDays.filter(
-    ([, entries]) => entries.some((entry) => entry.emotion === "joy")
+  const happyDays = monthDays.filter(([, entries]) =>
+    entries.some((entry) => entry.emotion === "joy")
   ).length;
 
-  const sadDays = monthDays.filter(
-    ([, entries]) => entries.some((entry) => entry.emotion === "sadness")
+  const sadDays = monthDays.filter(([, entries]) =>
+    entries.some((entry) => entry.emotion === "sadness")
   ).length;
 
-  const stressDays = monthDays.filter(
-    ([, entries]) =>
-      entries.some((entry) =>
-        ["anger", "fear"].includes(entry.emotion)
-      )
+  const stressDays = monthDays.filter(([, entries]) =>
+    entries.some((entry) => entry.emotion === "stress")
   ).length;
 
   const changeMonth = (amount: number) => {
@@ -159,11 +199,18 @@ export default function CalendarPage() {
     setSelectedDate(todayKey);
   };
 
+  const categoryColors: Record<string, string> = {
+    joy: "#22c55e",
+    sadness: "#3b82f6",
+    stress: "#ef4444",
+    neutral: "#a78bfa",
+    empty: "#292938",
+  };
+
   return (
     <main className="min-h-screen bg-[#0b0b14] text-white p-5 md:p-10">
       <div className="max-w-6xl mx-auto">
 
-        {/* Header */}
         <p className="text-purple-400 text-sm font-semibold tracking-widest uppercase">
           Your personal wellness space
         </p>
@@ -215,7 +262,7 @@ export default function CalendarPage() {
               <div className="bg-[#171722] border border-red-500/20 rounded-2xl p-5">
                 <p className="text-gray-400 text-sm">Stress Days</p>
                 <h2 className="text-3xl font-bold text-red-400 mt-2">
-                  😠 {stressDays}
+                  😣 {stressDays}
                 </h2>
               </div>
 
@@ -224,7 +271,6 @@ export default function CalendarPage() {
             {/* Calendar */}
             <section className="bg-[#171722] border border-purple-500/20 rounded-2xl p-5 md:p-8">
 
-              {/* Calendar Header */}
               <div className="flex items-center justify-between gap-3 mb-8">
 
                 <button
@@ -291,14 +337,6 @@ export default function CalendarPage() {
 
                   const category = getDayCategory(dayEntries);
 
-                  const categoryColors: Record<string, string> = {
-                    joy: "#22c55e",
-                    sadness: "#3b82f6",
-                    stress: "#ef4444",
-                    other: "#a78bfa",
-                    empty: "#292938",
-                  };
-
                   const isToday = dateKey === todayKey;
                   const isSelected = selectedDate === dateKey;
 
@@ -331,7 +369,8 @@ export default function CalendarPage() {
 
                       {dayEntries.length > 0 && (
                         <span className="text-[10px] text-gray-300">
-                          {dayEntries.length} {dayEntries.length === 1 ? "entry" : "entries"}
+                          {dayEntries.length}{" "}
+                          {dayEntries.length === 1 ? "entry" : "entries"}
                         </span>
                       )}
                     </button>
@@ -379,9 +418,9 @@ export default function CalendarPage() {
                           className="bg-[#222232] rounded-xl p-5 border border-purple-500/10"
                         >
                           <div className="flex flex-wrap justify-between gap-3">
-                            <p className="font-semibold capitalize">
+                            <p className="font-semibold">
                               {emotionEmoji[entry.emotion] || "💭"}{" "}
-                              {entry.emotion}
+                              {entry.mood}
                             </p>
 
                             <p className="text-gray-500 text-sm">
@@ -395,10 +434,6 @@ export default function CalendarPage() {
                           <p className="text-gray-300 mt-3 leading-relaxed">
                             {entry.text}
                           </p>
-
-                          <p className="text-gray-500 text-sm mt-3">
-                            Confidence: {entry.confidence}%
-                          </p>
                         </article>
                       ))}
                     </div>
@@ -411,7 +446,7 @@ export default function CalendarPage() {
         )}
 
         <p className="text-gray-500 text-xs mt-8 text-center">
-          Emotion predictions are estimates, not medical diagnoses.
+          Mood records reflect your saved journal selections.
         </p>
 
       </div>

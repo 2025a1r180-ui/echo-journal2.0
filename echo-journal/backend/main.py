@@ -2,9 +2,31 @@
 import os
 import asyncio
 from typing import Literal
-from voice_emotion import analyze_voice
-from transformers import pipeline
 from dotenv import load_dotenv
+
+# Load environment variables first
+load_dotenv()
+
+# Detect whether running on free cloud hosting
+LIGHTWEIGHT_DEPLOYMENT = (
+    os.getenv("LIGHTWEIGHT_DEPLOYMENT", "false").lower() == "true"
+)
+
+# Load heavy AI models only on your local computer
+if LIGHTWEIGHT_DEPLOYMENT:
+    analyze_voice = None
+    emotion_classifier = None
+else:
+    from voice_emotion import analyze_voice
+    from transformers import pipeline
+
+    emotion_classifier = pipeline(
+        "text-classification",
+        model="j-hartmann/emotion-english-distilroberta-base",
+        top_k=None,
+        device=-1
+    )
+
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -21,21 +43,8 @@ from database import (
     get_voice_emotion_entries
 )
 
-
-# Load environment variables
-load_dotenv()
-
 api_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key) if api_key else None
-
-
-# Load local emotion detection model
-emotion_classifier = pipeline(
-    "text-classification",
-    model="j-hartmann/emotion-english-distilroberta-base",
-    top_k=None,
-    device=-1
-)
 
 
 # Create FastAPI application
@@ -45,19 +54,23 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# Allow communication with Next.js
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "https://echo-journal2-0.vercel.app"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 # Initialize SQLite database
 init_db()
 
 
-# Allow communication with Next.js
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 
 # Request models
@@ -235,36 +248,39 @@ async def chat(request: ChatRequest):
         )
 
 
-# Emotion analysis endpoint
 @app.post("/analyze-emotion")
 def analyze_emotion(request: EmotionRequest):
 
-    results = emotion_classifier(request.text)[0]
+    if emotion_classifier is None:
+        emotion = "neutral"
+        confidence = 50.0
 
-    results = sorted(
-        results,
-        key=lambda x: x["score"],
-        reverse=True
-    )
+        save_journal_entry(request.text, emotion, confidence)
+
+        return {
+            "text": request.text,
+            "top_emotion": emotion,
+            "confidence": confidence,
+            "all_emotions": [
+                {"emotion": emotion, "confidence": confidence}
+            ],
+            "message": "Basic cloud fallback. Full emotion detection is available locally."
+        }
+
+    results = emotion_classifier(request.text)[0]
+    results = sorted(results, key=lambda x: x["score"], reverse=True)
 
     top_emotion = results[0]["label"]
     confidence = round(results[0]["score"] * 100, 2)
 
-    save_journal_entry(
-        request.text,
-        top_emotion,
-        confidence
-    )
+    save_journal_entry(request.text, top_emotion, confidence)
 
     return {
         "text": request.text,
         "top_emotion": top_emotion,
         "confidence": confidence,
         "all_emotions": [
-            {
-                "emotion": item["label"],
-                "confidence": round(item["score"] * 100, 2)
-            }
+            {"emotion": item["label"], "confidence": round(item["score"] * 100, 2)}
             for item in results
         ],
         "message": "Emotion analysis is an estimate, not a diagnosis."
@@ -813,6 +829,11 @@ async def face_emotion_history_api():
 async def analyze_voice_api(file: UploadFile = File(...)):
 
     try:
+        if analyze_voice is None:
+    raise HTTPException(
+        status_code=503,
+        detail="Voice emotion analysis is available in the local version only."
+    )
         # Read uploaded audio
         audio_bytes = await file.read()
 

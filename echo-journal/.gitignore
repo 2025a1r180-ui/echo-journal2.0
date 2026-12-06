@@ -41,3 +41,8 @@ backend/.env
 next-env.d.ts
 # SQLite database (private journal data)
 backend/echo_journal.db
+# Python virtual environments
+backend/.venv/
+backend/__pycache__/
+__pycache__/
+*.pyc

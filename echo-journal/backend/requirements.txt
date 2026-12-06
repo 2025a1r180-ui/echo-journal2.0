@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+python-dotenv
+pydantic
+google-genai
+httpx
+huggingface_hub
+torch
+transformers

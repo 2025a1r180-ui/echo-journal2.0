@@ -62,7 +62,7 @@ export default function FaceEmotionPage() {
       setHistoryError("");
 
       const response = await fetch(
-        "http://127.0.0.1:8000/face-emotion-history"
+        "https://echo-journal2-0.onrender.com/face-emotion-history"
       );
 
       if (!response.ok) {
@@ -241,7 +241,7 @@ export default function FaceEmotionPage() {
       setError("");
 
       const response = await fetch(
-        "http://127.0.0.1:8000/save-face-emotion",
+        "https://echo-journal2-0.onrender.com/save-face-emotion",
         {
           method: "POST",
           headers: {

@@ -42,7 +42,7 @@ export default function VoiceEmotionPage() {
       setHistoryLoading(true);
 
       const response = await fetch(
-        "http://127.0.0.1:8000/voice-emotion-history"
+        "https://echo-journal2-0.onrender.com/voice-emotion-history"
       );
 
       const data = await response.json();
@@ -146,7 +146,7 @@ export default function VoiceEmotionPage() {
       formData.append("file", audioBlob, "recording.webm");
 
       const response = await fetch(
-        "http://127.0.0.1:8000/analyze-voice",
+        "https://echo-journal2-0.onrender.com/analyze-voice",
         {
           method: "POST",
           body: formData,

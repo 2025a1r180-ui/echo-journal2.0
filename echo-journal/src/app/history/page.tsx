@@ -67,7 +67,7 @@ const [voiceHistory, setVoiceHistory] = useState<VoiceEntry[]>([]);
     const fetchHistory = async () => {
       try {
         const response = await fetch(
-          "http://127.0.0.1:8000/journal-history"
+          "https://echo-journal2-0.onrender.com/journal-history"
         );
 
         if (!response.ok) {
@@ -86,7 +86,7 @@ const [voiceHistory, setVoiceHistory] = useState<VoiceEntry[]>([]);
     const fetchInsights = async () => {
       try {
         const response = await fetch(
-          "http://127.0.0.1:8000/wellness-insights"
+          "https://echo-journal2-0.onrender.com/wellness-insights"
         );
 
         if (!response.ok) {
@@ -108,8 +108,8 @@ fetchInsights();
 const fetchMultimodalHistory = async () => {
   try {
     const [faceResponse, voiceResponse] = await Promise.all([
-      fetch("http://127.0.0.1:8000/face-emotion-history"),
-      fetch("http://127.0.0.1:8000/voice-emotion-history"),
+      fetch("https://echo-journal2-0.onrender.com/face-emotion-history"),
+      fetch("https://echo-journal2-0.onrender.com/voice-emotion-history"),
     ]);
 
     if (faceResponse.ok) {

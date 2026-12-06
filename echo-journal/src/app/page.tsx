@@ -318,7 +318,7 @@ async function saveEntry() {
 
     // STEP 2: Send journal text to Echo AI for emotion analysis
     const analysisResponse = await fetch(
-      "http://127.0.0.1:8000/analyze-emotion",
+      "https://echo-journal2-0.onrender.com/analyze-emotion",
       {
         method: "POST",
         headers: {

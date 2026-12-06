@@ -36,7 +36,7 @@ const [emotionResult, setEmotionResult] =
     setLoading(true);
 setEmotionResult(null);
     try {
-      const response = await fetch("http://127.0.0.1:8000/chat", {
+      const response = await fetch("https://echo-journal2-0.onrender.com/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -69,7 +69,7 @@ setEmotionResult(null);
       setMessages([...updatedMessages, aiMessage]);
       // Analyze the user's emotion
 const emotionResponse = await fetch(
-  "http://127.0.0.1:8000/analyze-emotion",
+  "https://echo-journal2-0.onrender.com/analyze-emotion",
   {
     method: "POST",
     headers: {

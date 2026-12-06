@@ -79,7 +79,7 @@ const progress = routine.length
 
     try {
       const response = await fetch(
-        "http://127.0.0.1:8000/generate-routine",
+        "https://echo-journal2-0.onrender.com/generate-routine",
         {
           method: "POST",
           headers: {

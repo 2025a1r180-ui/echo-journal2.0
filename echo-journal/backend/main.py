@@ -830,10 +830,11 @@ async def analyze_voice_api(file: UploadFile = File(...)):
 
     try:
         if analyze_voice is None:
-    raise HTTPException(
-        status_code=503,
-        detail="Voice emotion analysis is available in the local version only."
-    )
+            raise HTTPException(
+                status_code=503,
+                detail="Voice emotion analysis is available in the local version only."
+            )
+
         # Read uploaded audio
         audio_bytes = await file.read()
 
@@ -843,7 +844,6 @@ async def analyze_voice_api(file: UploadFile = File(...)):
                 detail="No audio file received."
             )
 
-        # Analyze voice emotion using local AI model
         result = analyze_voice(audio_bytes)
 
         # Save prediction in SQLite database
